@@ -1,7 +1,7 @@
 /* Khayamiya service worker: opens from the phone, with or without internet. New files arrive all together when VERSION changes.
    Change VERSION with every upload, or phones keep the old version. */
 importScripts('core.js');
-const VERSION = 'khayamiya-2026-12-26i';
+const VERSION = 'khayamiya-2026-12-26j';
 const FILES = ['./', './index.html', './styles.css', './core.js', './art.js', './game.js', './store.js', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/maskable-512.png',
   './fonts/lalezar-latin.woff2', './fonts/lalezar-arabic.woff2', './fonts/plex-latin-500.woff2', './fonts/plex-latin-700.woff2', './fonts/plex-arabic-500.woff2', './fonts/plex-arabic-700.woff2'];
@@ -11,7 +11,8 @@ self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipW
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('/server.json')) return;
-  e.respondWith(caches.open(VERSION).then(c => c.match(e.request, { ignoreSearch: true })).then(hit => hit || fetch(e.request).catch(err => { if (e.request.mode === 'navigate') return caches.match('./index.html'); throw err; })));
+  // a file that is missing from the phone's copy is put back, because another app on the same address can empty it
+  e.respondWith(caches.open(VERSION).then(c => c.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(r => { if (r.ok && !u.search) c.put(e.request, r.clone()).catch(() => {}); return r; }, err => { if (e.request.mode === 'navigate') return caches.match('./index.html'); throw err; }))));
 });
 
 // The reminder. The server sends only "now"; what is left is counted here, on the phone.
