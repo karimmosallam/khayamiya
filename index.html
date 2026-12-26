@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Khayamiya</title>
+<meta name="description" content="A simple habit tracker. Every day has its own Egyptian tentmaker pattern.">
+<meta name="theme-color" content="#cf2030">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Khayamiya">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/lalezar-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <main id="view"></main>
+  <nav id="nav"></nav>
+</div>
+<div id="urge" hidden></div>
+<div id="sheet" hidden><div class="bg" data-a="close"></div><div class="box" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>This app needs JavaScript.</noscript>
+<script src="core.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
