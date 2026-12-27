@@ -1,7 +1,7 @@
 /* Khayamiya screens. State `s` follows core.js; `ui` holds what is open right now. */
 (function () {
   'use strict';
-  const C = Core, P = self.PREVIEW || null;
+  const C = Core, P = self.PREVIEW || null, VERSION = '2026-12-27a'; // the same as in sw.js
   const $ = q => document.querySelector(q), view = $('#view'), nav = $('#nav'), sheet = $('#sheet'), box = $('#sheet .box'), urgeEl = $('#urge');
   const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -21,6 +21,7 @@
   // ---------- saving ----------
   let warned = false;
   function save() {
+    drawn = {};
     Store.save(s).then(ok => { if (!ok && !warned && !P) { warned = true; toast('This phone is not saving. Your marks may be lost when you close the app.'); } });
     badge(); Push.sync();
   }
@@ -59,7 +60,7 @@
     const h = q.h, st = C.habit(s, h, today()), sv = C.saved(s, h, today()), kept = sv.money ? egp(sv.money) + ' saved' : sv.mins ? hours(sv.mins) + ' saved' : '', c = HEX(h.color), at = `data-id="${h.id}" data-d="${d}"`;
     const how = q.slip ? (past ? 'Slipped' : 'Slipped. Your total stays.') : past ? 'Clean' : (st.streak ? count(st.streak, 'day') + ' without it' : 'Clean so far today') + (kept ? ', ' + kept : '');
     return `<li class="h q" style="--ct:${c}${q.slip ? '00' : '2b'}"><${past ? 'div' : 'button'} class="hit"${past ? '' : ` data-a="habit" ${at} data-k="n${h.id}"`}><span>${name(h)}<small>${how}</small></span></${past ? 'div' : 'button'}>
-      <div class="qb">${q.slip ? `<button data-a="unslip" ${at} data-k="s${h.id}">Undo the slip</button>` : `${past ? '' : `<button data-a="urge" ${at} data-k="u${h.id}">Tempted?</button>`}<button data-a="slip" ${at} data-k="s${h.id}">I slipped</button>`}</div></li>`;
+      <div class="qb">${past ? '' : `<button data-a="urge" ${at} data-k="u${h.id}">Tempted?</button>`}<button data-a="${q.slip ? 'unslip' : 'slip'}" ${at} data-k="s${h.id}">${q.slip ? 'Undo the slip' : 'I slipped'}</button></div></li>`;
   }
   const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.7 4.7L19 7.5" fill="none" stroke="var(--k,#fff)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>', HALF = '<svg viewBox="0 0 24 24"><path d="M6 12h12" stroke="var(--k,#fff)" stroke-width="3.4" stroke-linecap="round"/></svg>';
 
@@ -97,7 +98,9 @@
   function panelCells(i) { const t = today(); return C.panelDays(s, i).map(d => d > t || d < s.start ? Art.EMPTY : patchOf(d, d === t)); }
   const panelName = i => { const p = C.panelDays(s, i); return short(p[0]) + ' to ' + short(p[29]); };
   const uri = x => 'data:image/svg+xml,' + encodeURIComponent(x);
-  const thumb = i => { const p = Art.panel(panelCells(i), 5); return uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${p.w} ${p.h}" width="${p.w}" height="${p.h}">${p.s}</svg>`); };
+  // a picture is drawn once and kept until something is saved, because a year of them is slow to draw on every tap
+  let drawn = {};
+  const thumb = i => drawn[i + today()] || (drawn[i + today()] = drawThumb(i)), drawThumb = i => { const p = Art.panel(panelCells(i), 5); return uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${p.w} ${p.h}" width="${p.w}" height="${p.h}">${p.s}</svg>`); };
   function drawDays() {
     const t = today(), first = C.monthOf(s.start), last = C.monthOf(t) < first ? first : C.monthOf(t);
     if (!ui.month || ui.month > last || ui.month < first) ui.month = last;
@@ -114,7 +117,7 @@
       <p class="sum">${count(o.total, 'day')} in total. Best streak: ${count(o.best, 'day')}.${hard !== null && hard >= 0 ? ` ${DAYS[hard]} is your hardest day.` : ''}</p>
       ${s.habits.length > 1 ? `<div class="ph"><label for="f-hab">Show</label><select id="f-hab" data-c="hab"><option value="">All habits</option>${s.habits.map(x => `<option value="${x.id}"${x === h ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : ''}
       <h2>Your 30-day picture</h2><p class="soft">Each day adds one square. ${n < 30 ? `${count(30 - n, 'day')} to go.` : 'Today is the last one.'}</p>
-      <button class="big" data-a="pic" data-i="${i}" data-k="pic" aria-label="Open this picture"><img alt="" src="${thumb(i)}"></button><div class="gal">${Array.from({ length: i }, (_, k) => i - 1 - k).map(k => `<button data-a="pic" data-i="${k}" data-k="g${k}"><img alt="" src="${thumb(k)}"><span>${panelName(k)}</span></button>`).join('')}</div></section>`;
+      <button class="big" data-a="pic" data-i="${i}" data-k="pic" aria-label="Open this picture"><img alt="" src="${thumb(i)}"></button><div class="gal">${Array.from({ length: ui.old ? i : Math.min(i, 2) }, (_, k) => i - 1 - k).map(k => `<button data-a="pic" data-i="${k}" data-k="g${k}"><img alt="" src="${thumb(k)}"><span>${panelName(k)}</span></button>`).join('')}</div>${i > 2 && !ui.old ? '<button class="lnk" data-a="older" data-k="older">Show older pictures</button>' : ''}</section>`;
   }
 
   function drawNav() {
@@ -192,9 +195,9 @@
       <div class="acts"><button class="btn r" data-a="edit" data-id="${id}">Edit</button>${rest ? `<button class="btn" data-a="wake" data-id="${id}">Start it again</button><button class="btn dan" data-a="del" data-id="${id}">Delete for good</button>` : `<button class="btn" data-a="rest" data-id="${id}">Pause it</button>`}</div>`);
   }
   function savedCard(h, sv) {
-    const pc = h.price ? Math.min(100, Math.floor(sv.money / h.price * 100)) : 0, L = [];
+    const pc = h.price ? Math.min(100, Math.floor(sv.money / h.price * 100)) : 0, L = [], since = (h.rate.find(r => r.money || r.mins) || h.rate[0]).from;
     if (sv.money || C.at(h.rate, today()).money) L.push(egp(sv.money)); if (sv.mins) L.push(hours(sv.mins));
-    return `<div class="saved"><b>${L.join(' and ') || egp(0)}</b><span>saved so far</span>${h.price ? `<div class="bar"><i style="width:${pc}%"></i></div><p>${pc >= 100 ? 'You have enough for ' : pc + '% of the way to '}<bdi>${esc(h.goal || 'your goal')}</bdi>, ${egp(h.price)}</p>` : ''}</div>`;
+    return `<div class="saved"><b>${L.join(' and ') || egp(0)}</b><span>saved ${since > h.start ? 'since ' + short(since) : 'so far'}</span>${h.price ? `<div class="bar"><i style="width:${pc}%"></i></div><p>${pc >= 100 ? 'You have enough for ' : pc + '% of the way to '}<bdi>${esc(h.goal || 'your goal')}</bdi>, ${egp(h.price)}</p>` : ''}</div>`;
   }
   const planCard = h => `<div class="note"><b>Your plan: when I am tempted, I will</b><p dir="auto">${esc(h.plan)}</p></div>`;
 
@@ -211,7 +214,7 @@
       <p class="soft">${q ? 'Every day counts as clean unless you mark a slip.' : 'Keep it easy enough for a bad day.'}</p>
       ${q ? `<label for="f-plan">When I am tempted, I will</label><input dir="auto" maxlength="200" placeholder="go for a short walk"${v('plan', h && h.plan)}>` : ''}
       <details${extra ? ' open' : ''}><summary>More options</summary>
-      ${q ? `<div class="two"><div><label for="f-money">Money it costs a day</label><input inputmode="decimal" placeholder="EGP"${v('money', r && r.money)}></div><div><label for="f-mins">Minutes it takes a day</label><input inputmode="numeric"${v('mins', r && r.mins)}></div></div>
+      ${q ? `<div class="two"><div><label for="f-money">Money it costs a day</label><input inputmode="decimal" placeholder="EGP"${v('money', r && r.money)}></div><div><label for="f-mins">Minutes it takes a day</label><input inputmode="numeric"${v('mins', r && r.mins)}></div></div><p class="soft">What you save counts from the day you write this.</p>
         <div class="two"><div><label for="f-goal">Saving for</label><input dir="auto" maxlength="40"${v('goal', h && h.goal)}></div><div><label for="f-price">Its price</label><input inputmode="decimal" placeholder="EGP"${v('price', h && h.price)}></div></div>`
       : `<label for="f-small">Small version for a busy day</label><input dir="auto" maxlength="40"${v('small', h && h.small)}><p class="soft">It keeps the streak too.</p>
         <span class="lab">Which days</span><div class="days">${WEEK.map(i => `<button type="button" data-a="fday" data-i="${i}" aria-pressed="${ui.form.days.includes(i)}" aria-label="${DAYS[i]}">${DAYS[i].slice(0, 2)}</button>`).join('')}</div>`}
@@ -314,15 +317,15 @@
 
   // ---------- settings ----------
   function settings() {
-    const act = s.habits.filter(h => !resting(h)), old = s.habits.filter(resting), li = (h, i, a) => `<li style="--c:${HEX(h.color)}"><button class="nm" data-a="habit" data-id="${h.id}"><i></i>${name(h)}<small>${h.type === 'quit' ? 'Quit' : 'Build'}</small></button>${a ? `<button class="mv" data-a="mv" data-id="${h.id}" data-by="-1" aria-label="Move ${esc(h.name)} up"${i ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button class="mv" data-a="mv" data-id="${h.id}" data-by="1" aria-label="Move ${esc(h.name)} down"${i < a - 1 ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>` : ''}</li>`;
+    const kind = t => s.habits.filter(h => !resting(h) && h.type === t), old = s.habits.filter(resting), li = (h, i, a) => `<li style="--c:${HEX(h.color)}"><button class="nm" data-a="habit" data-id="${h.id}"><i></i>${name(h)}<small>${h.type === 'quit' ? 'Quit' : 'Build'}</small></button>${a ? `<button class="mv" data-a="mv" data-id="${h.id}" data-by="-1" aria-label="Move ${esc(h.name)} up"${i ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button class="mv" data-a="mv" data-id="${h.id}" data-by="1" aria-label="Move ${esc(h.name)} down"${i < a - 1 ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>` : ''}</li>`;
     const ago = s.backup ? C.diff(s.backup, today()) : null, builds = C.live(s, today()).some(h => h.type === 'build'), can = P || Push.url || s.set.remind;
-    openSheet(`<h2>Settings</h2><ul class="set">${act.map((h, i) => li(h, i, act.length)).join('')}</ul><button class="btn" data-a="add">Add a habit</button>
+    openSheet(`<h2>Settings</h2><ul class="set">${['build', 'quit'].map(t => kind(t).map((h, i, g) => li(h, i, g.length)).join('')).join('')}</ul><button class="btn" data-a="add">Add a habit</button>
       ${old.length ? `<h3>Paused</h3><ul class="set">${old.map(h => li(h, 0, 0)).join('')}</ul>` : ''}
       <h3>Daily reminder</h3>${!builds ? '<p class="soft">Reminders are only for habits you build, and you have none now.</p>' : !can ? '<p class="soft">The reminder is not ready yet.</p>' : `<div class="sw"><label for="f-rem">One reminder a day<small>${P ? 'Preview only. The reminder itself comes later.' : 'Only if something is left to do.'}</small></label><input type="checkbox" role="switch" id="f-rem" data-c="remind"${s.set.remind ? ' checked' : ''}></div>
       <div class="sw"><label for="f-time">Time</label><input type="time" id="f-time" data-c="time" value="${s.set.time}"></div>`}
       <h3>Sounds</h3><div class="sw"><label for="f-snd">Play sounds</label><input type="checkbox" role="switch" id="f-snd" data-c="sound"${s.set.sound ? ' checked' : ''}></div>
       <h3>Backup</h3><p class="soft">${ago === null ? 'Your days are on this phone only. No backup yet.' : ago <= 0 ? 'Last backup: today.' : `Last backup: ${count(ago, 'day')} ago.`}</p><div class="acts"><button class="btn" data-a="backup">Save backup</button><button class="btn" data-a="import">Restore a backup</button></div>
-      <button class="lnk del" data-a="wipe">Delete everything</button>`);
+      <button class="lnk del" data-a="wipe">Delete everything</button><p class="soft ver">Version ${VERSION}</p>`);
   }
   const confirmSheet = (h, p, a, label, id) => openSheet(`<h2>${h}</h2><p>${p}</p><div class="acts"><button class="btn dan" data-a="${a}"${id ? ` data-id="${id}"` : ''}>${label}</button><button class="btn" data-a="close">Cancel</button></div>`);
 
@@ -380,10 +383,14 @@
   };
 
   // ---------- taps ----------
+  // the two slip buttons take each other's place, so a second quick tap on the same spot would undo the first one
+  let flip = { k: '', t: -1e4 };
+  function again(b) { const k = b.dataset.id + b.dataset.d, t = performance.now(), r = flip.k === k && t - flip.t < 700; if (!r) flip = { k, t }; return r; }
   const A = {
-    tab(b) { ui.tab = b.dataset.t; ui.month = null; draw(); view.scrollTop = 0; }, month(b) { ui.month = C.nextMonth(ui.month, +b.dataset.by); draw(); },
+    older() { ui.old = true; draw(); },
+    tab(b) { ui.tab = b.dataset.t; ui.month = null; ui.old = false; draw(); view.scrollTop = 0; }, month(b) { ui.month = C.nextMonth(ui.month, +b.dataset.by); draw(); },
     mark(b) { const d = b.dataset.d; marked(d, b.dataset.id, C.mark(s, d, b.dataset.id) === 1 ? 0 : 1); }, small(b) { marked(b.dataset.d, b.dataset.id, 2); },
-    slip(b) { marked(b.dataset.d, b.dataset.id, 1); slipped(b.dataset.id); }, unslip(b) { marked(b.dataset.d, b.dataset.id, 0); },
+    slip(b) { if (again(b)) return; marked(b.dataset.d, b.dataset.id, 1); slipped(b.dataset.id); }, unslip(b) { if (again(b)) return; marked(b.dataset.d, b.dataset.id, 0); toast('The slip is removed'); },
     cloth() { if (s.opened !== today()) { s.opened = today(); ui.open = true; pluck(1); save(); draw(); } else daySheet(today()); },
     streak: streakSheet, habit(b) { habitSheet(b.dataset.id); }, settings, day(b) { daySheet(b.dataset.d); }, pic(b) { picSheet(+b.dataset.i); },
     async savepic() { if (!pic) return toast('One moment, the picture is not ready'); if (await saveFile(pic.b, pic.n)) toast('Done. You can set it as your wallpaper.'); },
@@ -442,6 +449,6 @@
       if (reg.waiting && idle()) reg.waiting.postMessage('skipWaiting');
     }
   }
-  self.App = { start, draw, today, get state() { return s; }, set state(x) { s = x; }, ui, save, arrive, close: () => { ui.pending = false; closeUrge(); closeSheet(); }, tick, toast };
+  self.App = { start, draw, today, get state() { return s; }, set state(x) { s = x; drawn = {}; }, ui, save, arrive, close: () => { ui.pending = false; closeUrge(); closeSheet(); }, tick, toast };
   if (!P) start(); else P.boot(self.App);
 })();

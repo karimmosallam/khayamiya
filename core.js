@@ -76,8 +76,8 @@
     s.urges = s.urges.filter(u => u.id !== id);
     if (!s.habits.length) { s.start = null; s.log = {}; s.seen = null; s.skip = []; s.hung = 0; }
   }
-  function move(s, id, by) {
-    const vis = s.habits.filter(h => !h.off.some(o => !o.to)), i = vis.findIndex(h => h.id === id), j = i + by;
+  function move(s, id, by) { // among its own kind, because the two kinds are shown apart
+    const me = s.habits.find(h => h.id === id), vis = s.habits.filter(h => me && h.type === me.type && !resting(h)), i = vis.findIndex(h => h.id === id), j = i + by;
     if (i < 0 || j < 0 || j >= vis.length) return;
     const a = s.habits.indexOf(vis[i]), b = s.habits.indexOf(vis[j]);
     [s.habits[a], s.habits[b]] = [s.habits[b], s.habits[a]];
@@ -192,7 +192,17 @@
 
   // ---------- days when the app was not opened ----------
   // they are put aside as unknown at once. The app asks about the last 7; what is never answered stays out of every count
+  // the clock was ahead and is right again when today falls inside the newest gap: what was noted for days that have not come is taken back.
+  // a clock that is behind for a while falls in no such gap, so nothing changes and the days already known stay known
+  function clockBack(s, today) {
+    const g = s.skip[s.skip.length - 1], wrong = g && today >= addDays(g.from, -1) && today <= g.to && diff(g.to, s.seen) <= 2 * FIX;
+    if (!wrong && s.habits.some(h => h.type === 'quit')) return;
+    if (wrong) { s.skip.pop(); if (g.from < today) s.skip.push({ from: g.from, to: addDays(today, -1) }); }
+    s.seen = today; if (s.start && s.hung !== null) s.hung = Math.min(s.hung, panelOf(s, today));
+    if (s.backup > today) s.backup = today; if (s.set.later > today) s.set.later = today;
+  }
   function noteGap(s, today) {
+    if (s.seen > today) return clockBack(s, today);
     if (s.seen && diff(s.seen, today) >= 2) { const g = { from: addDays(s.seen, 1), to: addDays(today, -1) }; if (range(g.from, g.to).some(d => live(s, d).some(h => h.type === 'quit'))) s.skip.push(g); }
     if (!s.seen || today > s.seen) s.seen = today;
   }
