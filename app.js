@@ -1,7 +1,7 @@
 /* Khayamiya screens. State `s` follows core.js; `ui` holds what is open right now. */
 (function () {
   'use strict';
-  const C = Core, P = self.PREVIEW || null, VERSION = '2026-12-27b'; // the same as in sw.js
+  const C = Core, P = self.PREVIEW || null, VERSION = '2026-12-27c'; // the same as in sw.js
   const $ = q => document.querySelector(q), view = $('#view'), nav = $('#nav'), sheet = $('#sheet'), box = $('#sheet .box'), urgeEl = $('#urge');
   const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -259,7 +259,7 @@
     const n = s.urges.filter(u => u.ok && u.id === id).length; ui.tab = 'today'; save(); closeUrge();
     if (ok) { pluck(5); toast(n === 1 ? 'Well done. You held off.' : `Well done. You held off ${n} times so far.`); } else slipped(id);
   }
-  const slipped = id => toast(`Marked. You still have ${count(C.habit(s, find(id), today()).total, 'day')} in total.`);
+  const slipped = id => { const n = C.habit(s, find(id), today()).total; toast(n ? `Marked. You still have ${count(n, 'day')} in total.` : 'Marked. Tomorrow is a new day.'); };
 
   // ---------- one day, and pictures ----------
   function daySheet(d) {
