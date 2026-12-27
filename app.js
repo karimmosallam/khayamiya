@@ -1,7 +1,7 @@
 /* Khayamiya screens. State `s` follows core.js; `ui` holds what is open right now. */
 (function () {
   'use strict';
-  const C = Core, P = self.PREVIEW || null, VERSION = '2026-12-27a'; // the same as in sw.js
+  const C = Core, P = self.PREVIEW || null, VERSION = '2026-12-27b'; // the same as in sw.js
   const $ = q => document.querySelector(q), view = $('#view'), nav = $('#nav'), sheet = $('#sheet'), box = $('#sheet .box'), urgeEl = $('#urge');
   const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -439,7 +439,7 @@
     Push.conf().then(u => { if (u && s.start && sheet.hidden && !ui.urge) draw(); }); // the reminder is offered only once its server exists
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* not offered */ }
     const alone = self.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    if (!alone && /iPhone|iPad/.test(navigator.userAgent) && !s.start) openSheet('<h2>Put it on your Home Screen first</h2><p>Your days are kept in the app on your Home Screen, not here in Safari.</p><ol class="rules"><li>Tap the Share button in Safari.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Khayamiya from its new icon.</li></ol>');
+    if (!alone && /iPhone|iPad/.test(navigator.userAgent) && !s.start) openSheet('<h2>Put it on your Home Screen first</h2><p>Your days are kept in the app on your Home Screen, not here in Safari.</p><ol class="rules"><li>Tap the Share button in Safari.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Khayamiya from its new icon.</li></ol><p class="soft ver">Version ' + VERSION + '</p>');
     if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.register('sw.js').catch(() => null); if (!reg) return;
       Push.check();
@@ -447,6 +447,9 @@
       // a new version waits until the app is out of sight, so it never interrupts
       document.addEventListener('visibilitychange', () => { if (document.hidden && reg.waiting && idle()) reg.waiting.postMessage('skipWaiting'); else if (!document.hidden) reg.update().catch(() => {}); });
       if (reg.waiting && idle()) reg.waiting.postMessage('skipWaiting');
+      // before the first habit there is nothing to interrupt, so a new version comes in at once
+      const fresh = () => { if (reg.waiting && !s.start && !ui.form) reg.waiting.postMessage('skipWaiting'); };
+      fresh(); reg.addEventListener('updatefound', () => { const w = reg.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') fresh(); }); });
     }
   }
   self.App = { start, draw, today, get state() { return s; }, set state(x) { s = x; drawn = {}; }, ui, save, arrive, close: () => { ui.pending = false; closeUrge(); closeSheet(); }, tick, toast };
