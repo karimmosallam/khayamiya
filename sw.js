@@ -1,7 +1,7 @@
 /* Khayamiya service worker: opens from the phone, with or without internet. New files arrive all together when VERSION changes.
    Change VERSION with every upload, or phones keep the old version. */
 importScripts('core.js');
-const VERSION = 'khayamiya-2026-12-27c';
+const VERSION = 'khayamiya-2026-12-28a';
 const FILES = ['./', './index.html', './styles.css', './core.js', './art.js', './game.js', './store.js', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/maskable-512.png',
   './fonts/lalezar-latin.woff2', './fonts/lalezar-arabic.woff2', './fonts/plex-latin-500.woff2', './fonts/plex-latin-700.woff2', './fonts/plex-arabic-500.woff2', './fonts/plex-arabic-700.woff2'];

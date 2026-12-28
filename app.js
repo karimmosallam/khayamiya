@@ -1,7 +1,7 @@
 /* Khayamiya screens. State `s` follows core.js; `ui` holds what is open right now. */
 (function () {
   'use strict';
-  const C = Core, P = self.PREVIEW || null, VERSION = '2026-12-27c'; // the same as in sw.js
+  const C = Core, P = self.PREVIEW || null, VERSION = '2026-12-28a'; // the same as in sw.js
   const $ = q => document.querySelector(q), view = $('#view'), nav = $('#nav'), sheet = $('#sheet'), box = $('#sheet .box'), urgeEl = $('#urge');
   const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -202,6 +202,8 @@
   const planCard = h => `<div class="note"><b>Your plan: when I am tempted, I will</b><p dir="auto">${esc(h.plan)}</p></div>`;
 
   // ---------- add and edit ----------
+  const full = t => s.start && C.room(s, t, today()) >= (t === 'quit' ? C.MAX_QUIT : C.MAX_BUILD);
+  const FULL = { quit: 'You can quit up to 4 habits at a time', build: 'You can build up to 6 habits at a time' };
   function editor(type, id) {
     const h = id ? find(id) : null, r = h ? C.at(h.rate, today()) : null, used = C.live(s, today()).map(x => x.color);
     const order = (h ? h.type : type) === 'quit' ? [3, 6, 5, 2, 7, 0, 4, 1] : [0, 1, 2, 4, 5, 7, 6, 3];
@@ -229,7 +231,7 @@
     if (F.type === 'quit') Object.assign(o, { money: g('money') || 0, mins: g('mins') || 0, goal: g('goal'), price: g('price') || 0, plan: g('plan') }); else Object.assign(o, { small: g('small'), days: F.days });
     let h;
     if (F.id) h = C.editHabit(s, F.id, o, today()); else { o.type = F.type; h = C.addHabit(s, o, today()); }
-    if (!h) return toast(F.type === 'quit' ? 'You can quit up to 4 habits at a time' : 'You can build up to 6 habits at a time');
+    if (!h) return toast(FULL[F.type]);
     s.seen = s.seen || today();
     const n = C.live(s, today()).length; ui.tab = 'today'; save(); closeSheet();
     if (!F.id) toast(!C.due(s, h, today()) ? 'Added. It shows on the days you chose.' : n > 5 ? 'Added. Five or fewer is easier to keep.' : 'Added');
@@ -312,7 +314,7 @@
     const R = ui.restore; if (!R) return; ui.restore = null;
     s = R.st;
     if (R.push && !Push.tok()) { try { localStorage.setItem('khayamiya-push', R.push); } catch (e) { /* the reminder asks again */ } } // the same person on a new phone
-    s.set.remind = false; delete s.set.asked; ui.tab = 'today'; closeSheet(); arrive(); save(); draw(); toast('Your days are back');
+    s.set.remind = false; delete s.set.asked; ui.tab = 'today'; ui.put = false; closeSheet(); arrive(); save(); draw(); toast('Your days are back');
   }
 
   // ---------- settings ----------
@@ -390,12 +392,12 @@
     older() { ui.old = true; draw(); },
     tab(b) { ui.tab = b.dataset.t; ui.month = null; ui.old = false; draw(); view.scrollTop = 0; }, month(b) { ui.month = C.nextMonth(ui.month, +b.dataset.by); draw(); },
     mark(b) { const d = b.dataset.d; marked(d, b.dataset.id, C.mark(s, d, b.dataset.id) === 1 ? 0 : 1); }, small(b) { marked(b.dataset.d, b.dataset.id, 2); },
-    slip(b) { if (again(b)) return; marked(b.dataset.d, b.dataset.id, 1); slipped(b.dataset.id); }, unslip(b) { if (again(b)) return; marked(b.dataset.d, b.dataset.id, 0); toast('The slip is removed'); },
+    slip(b) { if (again(b)) return; marked(b.dataset.d, b.dataset.id, 1); if (b.dataset.d === today()) slipped(b.dataset.id); else toast('Marked for ' + short(b.dataset.d)); }, unslip(b) { if (again(b)) return; marked(b.dataset.d, b.dataset.id, 0); toast('The slip is removed'); },
     cloth() { if (s.opened !== today()) { s.opened = today(); ui.open = true; pluck(1); save(); draw(); } else daySheet(today()); },
     streak: streakSheet, habit(b) { habitSheet(b.dataset.id); }, settings, day(b) { daySheet(b.dataset.d); }, pic(b) { picSheet(+b.dataset.i); },
     async savepic() { if (!pic) return toast('One moment, the picture is not ready'); if (await saveFile(pic.b, pic.n)) toast('Done. You can set it as your wallpaper.'); },
-    close: closeSheet, add(b) { editor(b.dataset.t || 'build'); }, edit(b) { editor(null, b.dataset.id); },
-    ftype(b) { const n = $('#f-name').value; editor(b.dataset.t); $('#f-name').value = n; },
+    close: closeSheet, add(b) { const t = b.dataset.t || (full('build') ? 'quit' : 'build'); if (full(t)) return toast('You have the most habits the app can hold. Pause one first.'); editor(t); }, edit(b) { editor(null, b.dataset.id); },
+    ftype(b) { if (full(b.dataset.t)) return toast(FULL[b.dataset.t] + '. Pause one first.'); const n = $('#f-name').value; editor(b.dataset.t); $('#f-name').value = n; },
     fday(b) { const F = ui.form, i = +b.dataset.i; F.days = F.days.includes(i) ? F.days.filter(x => x !== i) : F.days.concat(i); if (!F.days.length) { F.days = [i]; toast('Pick at least one day'); } b.setAttribute('aria-pressed', F.days.includes(i)); },
     fcol(b) { ui.form.color = +b.dataset.i; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
     rest(b) { const h = find(b.dataset.id); C.archive(s, h.id, today()); save(); closeSheet(); toast('Paused. Its days stay in My days.'); },
@@ -409,11 +411,14 @@
     backup, backed,
     import() { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.style.display = 'none'; document.body.appendChild(f); f.onchange = () => { if (f.files[0]) readBackup(f.files[0]); f.remove(); }; f.click(); }, dorestore: doRestore,
     wipe() { confirmSheet('Delete everything?', 'All your habits and days will be deleted from this phone. This cannot be undone. Save a backup first if you may want them again.', 'dowipe', 'Delete everything'); },
-    async dowipe() { await Store.wipe(); s = C.fresh(); ui.tab = 'today'; closeSheet(); draw(); badge(); },
+    async dowipe() { await Store.wipe(); s = C.fresh(); ui.tab = 'today'; closeSheet(); draw(); badge(); Push.sync(); },
     ask() { awaySheet(C.toAsk(s, today())); }, aw(b) { const k = b.dataset.id + '|' + b.dataset.d, on = !ui.away[k]; ui.away[k] = on; b.setAttribute('aria-pressed', on); },
     awdone() { const t = today(); C.answered(s, t); for (const k of Object.keys(ui.away)) if (ui.away[k]) { const [id, d] = k.split('|'); C.setMark(s, d, id, 1, t); } ui.away = null; save(); closeSheet(); }
   };
-  document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled && A[b.dataset.a]) A[b.dataset.a](b); });
+  // a double tap is one tap: the first one often changes the screen, and the second would press whatever came under the finger. Arrows may be tapped fast
+  let tap = { x: 0, y: 0, t: -1e4 }; const FAST = ['month', 'mv', 'fday', 'fcol', 'aw'];
+  function twice(e, a) { if (!e.clientX && !e.clientY) return false; const t = performance.now(), r = t - tap.t < 350 && Math.abs(e.clientX - tap.x) < 24 && Math.abs(e.clientY - tap.y) < 24 && !FAST.includes(a); tap = { x: e.clientX, y: e.clientY, t: r ? tap.t : t }; return r; }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-a]'), a = b ? b.dataset.a : ''; if (!twice(e, a) && b && !b.disabled && A[a]) A[a](b); });
   document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'hf') submit(e.target); });
   document.addEventListener('change', async e => {
     const k = e.target.dataset && e.target.dataset.c; if (!k) return;

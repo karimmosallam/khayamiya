@@ -247,6 +247,6 @@
     return s;
   }
 
-  const Core = { SAFE, REFILL, PANEL, FIX, MAX_BUILD, MAX_QUIT, dayOf, addDays, diff, weekday, isDate, fresh, at, unknown, resting, active, live, due, mark, addHabit, editHabit, archive, restore, remove, move, canEdit, setMark, day, walk, range, overall, habit, isGold, saved, panelOf, panelDays, hardDay, month, monthOf, nextMonth, noteGap, toAsk, answered, clean, num, clip };
+  const Core = { SAFE, REFILL, PANEL, FIX, MAX_BUILD, MAX_QUIT, dayOf, addDays, diff, weekday, isDate, fresh, at, unknown, resting, room, active, live, due, mark, addHabit, editHabit, archive, restore, remove, move, canEdit, setMark, day, walk, range, overall, habit, isGold, saved, panelOf, panelDays, hardDay, month, monthOf, nextMonth, noteGap, toAsk, answered, clean, num, clip };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core; else root.Core = Core;
 })(typeof self !== 'undefined' ? self : this);

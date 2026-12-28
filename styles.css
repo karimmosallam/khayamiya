@@ -93,7 +93,7 @@ select{flex:1;font:inherit;font-size:17px;font-weight:700;color:inherit;min-heig
 label,.lab{display:block;font-weight:700;margin:16px 0 6px}
 input:not([type=checkbox]){width:100%;min-height:50px;font-size:17px;background:var(--row);border:2px solid var(--edge);border-radius:12px;padding:10px 14px;-webkit-appearance:none;appearance:none}
 input:focus{outline:none;border-color:#cf2030}input::placeholder{color:var(--soft);opacity:1}
-form .soft{margin-top:6px}
+form .soft{margin-top:6px}form .btn{margin-top:20px}
 details{margin-top:16px;border-top:2px dashed var(--line)}summary{min-height:50px;display:flex;align-items:center;font-weight:700;color:var(--link);cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:0 3px 3px 0;transform:rotate(45deg);margin:-4px 0 0 12px}details[open] summary::after{transform:rotate(225deg);margin-top:4px}
 details label:first-of-type{margin-top:4px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
