@@ -1,8 +1,9 @@
-/* Khayamiya core: the rules of the app, with no screen code. Runs in the page, in the service worker and in the tests.
+/* The core: the rules of the app, with no screen code. Runs in the page, in the service worker and in the tests.
    A day is always a plain 'YYYY-MM-DD' string. It ends at 3 AM on the phone's own clock, so a mark at 1 AM still counts for the evening before.
    Day arithmetic is done at noon UTC, so clock changes (Cairo moves its clock at midnight) can never skip or repeat a day. */
 (function (root) {
   'use strict';
+  const NAME = 'Khayamiya'; // the name people see. Change it with: node tools/rename.mjs "New name"
   const SAFE = 2, REFILL = 7, PANEL = 30, FIX = 7, DAY_ENDS = 3, MAX_BUILD = 6, MAX_QUIT = 4;
   const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
   const p2 = n => String(n).padStart(2, '0');
@@ -247,6 +248,6 @@
     return s;
   }
 
-  const Core = { SAFE, REFILL, PANEL, FIX, MAX_BUILD, MAX_QUIT, dayOf, addDays, diff, weekday, isDate, fresh, at, unknown, resting, room, active, live, due, mark, addHabit, editHabit, archive, restore, remove, move, canEdit, setMark, day, walk, range, overall, habit, isGold, saved, panelOf, panelDays, hardDay, month, monthOf, nextMonth, noteGap, toAsk, answered, clean, num, clip };
+  const Core = { NAME, SAFE, REFILL, PANEL, FIX, MAX_BUILD, MAX_QUIT, dayOf, addDays, diff, weekday, isDate, fresh, at, unknown, resting, room, active, live, due, mark, addHabit, editHabit, archive, restore, remove, move, canEdit, setMark, day, walk, range, overall, habit, isGold, saved, panelOf, panelDays, hardDay, month, monthOf, nextMonth, noteGap, toAsk, answered, clean, num, clip };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core; else root.Core = Core;
 })(typeof self !== 'undefined' ? self : this);

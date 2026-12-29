@@ -1,113 +1,34 @@
-/* Khayamiya art: every day is one square of tentmaker appliqué, drawn from plain shapes.
-   The date picks the pattern. Each build habit owns some of the six layers, each quit habit owns part of the frame. */
+/* The drawings: a card of 30 days with one stamp a day, and full cards kept behind it.
+   A day arrives as facts from app.js: { builds, quits, hit, now, anim }, or null for a day to come. */
 (function (root) {
   'use strict';
-  const COLORS = ['#cf2030', '#f9b912', '#0b8a8f', '#1e3f97', '#ee7214', '#2f8f3a', '#8e2a6b', '#3a9fd6'];
-  const NAMES = ['Red', 'Yellow', 'Teal', 'Navy', 'Orange', 'Green', 'Plum', 'Sky'];
-  const CREAM = '#fffaf0', GROUND = [CREAM, '#ffe9b8', '#d9f0ec', '#fde0dc', '#e4e9fb'], PLAIN = '#eadfce';
-  const f = x => +x.toFixed(1);
-  const star = (n, R, r, a = 0) => Array.from({ length: n * 2 }, (_, i) => { const q = i / (n * 2) * 2 * Math.PI + a, d = i % 2 ? r : R; return f(50 + d * Math.sin(q)) + ',' + f(50 - d * Math.cos(q)); }).join(' ');
-  const poly = p => `<polygon points="${p}"/>`, circ = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`, path = d => `<path d="${d}"/>`;
-  const ring = (n, s, a = 0) => Array.from({ length: n }, (_, i) => `<g transform="rotate(${f(i * 360 / n + a)} 50 50)">${s}</g>`).join('');
-  const sq = (r, a) => `<rect x="${50 - r}" y="${50 - r}" width="${2 * r}" height="${2 * r}" transform="rotate(${a} 50 50)"/>`;
-  // a small steady random from the date, so the same day always draws the same pattern
-  function rnd(seed) { let h = 2166136261; for (const c of String(seed)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; }; }
-
-  // the six layers of a day: [cloth shapes, stitch lines]
-  function layers(seed) {
-    const r = rnd(seed); r(); r();
-    const pick = n => Math.floor(r() * n), kind = pick(4), n = kind === 2 ? 8 : [6, 8, 8, 10, 12][pick(5)], m = n > 8 ? n / 2 : n;
-    const L = [];
-    L.push([
-      () => [poly(star(n, 40, 28)), poly(star(n, 36, 25.6))],
-      () => [ring(n, circ(50, 21.5, n > 8 ? 8 : 11)) + circ(50, 50, 29), circ(50, 50, 26.5)],
-      () => [sq(27, 0) + sq(27, 45), sq(24, 0) + sq(24, 45)],
-      () => [ring(n, path(n > 8 ? 'M50 50C42 36 43 20 50 10.5C57 20 58 36 50 50z' : 'M50 50C36 36 39 19 50 10.5C61 19 64 36 50 50z')) + circ(50, 50, 23), circ(50, 50, 21)]
-    ][kind]());
-    const pk = pick(4);
-    L.push([
-      () => [ring(m, path('M50 47C41 40 42 30 50 23.5C58 30 59 40 50 47z')), ring(m, path('M50 42v-12'))],
-      () => [ring(m, path('M50 23.5L57.5 35.5 50 47 42.5 35.5z')), ring(m, path('M50 41v-11'))],
-      () => [poly(star(m, 25.5, 15)), poly(star(m, 22, 13.4))],
-      () => [ring(m, path('M50 25c3.4-4.2 9.6-1.2 8.4 4.2C57.5 33.5 53 37 50 40C47 37 42.5 33.5 41.6 29.2C40.4 23.8 46.6 20.8 50 25z')) + circ(50, 50, 13), ring(m, path('M50 36v-7'))]
-    ][pk]());
-    const ck = pick(3);
-    L.push([
-      () => [circ(50, 50, 10.5), '', poly(star(m, 7.6, 3.6))],
-      () => [ring(6, circ(50, 43, 4.6)) + circ(50, 50, 6), '', circ(50, 50, 3.6)],
-      () => [poly(star(m, 13, 8)), '', circ(50, 50, 4)]
-    ][ck]());
-    const co = pick(4), four = s => ring(4, s);
-    L.push([
-      () => [four(path('M8 8h18A18 18 0 0 1 8 26z')), four(path('M8 22.5A14.5 14.5 0 0 0 22.5 8'))],
-      () => [four(path('M8 8h18L8 26z')), four(path('M21 9.5L9.5 21'))],
-      () => [four(path('M8 8C18 7 25 13 25 25C13 25 7 18 8 8z')), four(path('M11 11l10 10'))],
-      () => [four(path('M8 8h9a4 4 0 0 1 4 4a4 4 0 0 1-2.5 6.5A4 4 0 0 1 12 21a4 4 0 0 1-4-4z')), '']
-    ][co]());
-    const sp = pick(3);
-    L.push([
-      () => [four(circ(32, 11.8, 2.9) + circ(11.8, 32, 2.9)), ''],
-      () => [four(path('M32 8l3.6 3.8-3.6 3.8-3.6-3.8z') + path('M8 32l3.8-3.6 3.8 3.6-3.8 3.6z')), ''],
-      () => [four(path('M28 8h8l-4 7z') + path('M8 28v8l7-4z')), '']
-    ][sp]());
-    L.push([ring(n, circ(50, kind === 1 ? 17.5 : 19, n > 8 ? 2 : 2.7)), '']);
-    return { L, ground: GROUND[pick(GROUND.length)], turn: pick(60) }; // turn: which habit leads the pattern that day
+  const COLORS = ['#c24a72', '#efb92e', '#0d8183', '#2f56b5', '#b6561b', '#1e8552', '#8a4fb5', '#2777b6'], NAMES = ['Rose', 'Yellow', 'Teal', 'Blue', 'Orange', 'Green', 'Purple', 'Sky'], f = x => +x.toFixed(2);
+  const V = { card: 'var(--sc)', ink: 'var(--sci)', slot: 'var(--slot)', on: 'var(--stamp)', part: 'var(--part)', tick: 'var(--tick)', now: 'var(--now)' }, P = { card: '#fffdf6', ink: '#0f3d2f', slot: '#cfd8cd', on: '#0f8556', part: '#a9dcc0', tick: '#fff', now: '#ff7d3b' };
+  const ok = s => { const n = s.builds.length + s.quits.length; return n ? (s.builds.filter(b => b.v).length + s.quits.filter(q => !q.slip).length) / n : null; };
+  // a stamp: dark with a tick when everything was done, light when a part was. Missed is a grey place, and a day off or a day to come is a ring
+  function stamp(s, x, y, r, K, anim) {
+    const ring = (c, w, R) => `<circle cx="${x}" cy="${y}" r="${f(R)}" fill="none" stroke="${c}" stroke-width="${f(w)}"/>`;
+    if (!s) return ring(K.slot, r * .14, r * .9);
+    const now = s.now ? ring(K.now, r * .2, r * 1.12) : '';
+    if (!s.hit) return (s.now ? '' : s.hit === null && !s.quits.some(q => q.slip) ? ring(K.slot, r * .14, r * .9) : `<circle cx="${x}" cy="${y}" r="${r}" fill="${K.slot}"/>`) + now;
+    const all = ok(s) === 1;
+    return `<g${anim ? ' class="sew"' : ''}><circle cx="${x}" cy="${y}" r="${r}" fill="${all ? K.on : K.part}"/><path d="M${f(x - r * .42)} ${f(y + r * .04)}l${f(r * .3)} ${f(r * .32)} ${f(r * .56)} ${f(-r * .62)}" fill="none" stroke="${all ? K.tick : K.on}" stroke-width="${f(r * .24)}" stroke-linecap="round" stroke-linejoin="round"/></g>` + now;
   }
-  const stitchOn = c => c === '#f9b912' ? '#9c5f00' : '#fff';
-
-  /* o: {seed, builds:[{c, v}], quits:[{c, slip}], live, gold, anim}
-     v: 1 full, 2 small, 0 not done. live = a day that can still be corrected, so what is left shows as a chalk line. */
-  function patch(o) {
-    const { L, ground, turn } = layers(o.seed), nb = o.builds.length, nq = o.quits.length;
-    const any = o.builds.some(b => b.v), full = nb && o.builds.every(b => b.v);
-    let s = `<rect width="100" height="100" fill="${any || (nb && o.live) || (!nb && nq && !o.quits.some(q => q.slip)) ? ground : PLAIN}"/>`;
-    if (!any && !o.live && nb) s += '<path d="M50 24 76 50 50 76 24 50z" fill="none" stroke="#b9a78f" stroke-width="1.2" stroke-dasharray="3 2.4"/>';
-    if (!nb && !nq) s = `<rect width="100" height="100" fill="${PLAIN}"/><path d="M50 32 68 50 50 68 32 50z" fill="none" stroke="#c9b8a2" stroke-width="1.2" stroke-dasharray="3 2.4"/>`;
-    if (nb) L.forEach(([shape, stitch, dot], j) => {
-      const i = (j + turn) % nb, b = o.builds[i], second = j >= nb && nb < 3;
-      const c = second ? ACCENT[b.c] : COLORS[b.c];
-      const cls = o.anim === i && b.v ? ' class="sew"' : '';
-      if (b.v === 1) s += `<g${cls}><g fill="${c}" stroke="${CREAM}" stroke-width="1.1" stroke-linejoin="round" paint-order="stroke">${shape}</g>` +
-        (stitch ? `<g fill="none" stroke="${stitchOn(c)}" stroke-width=".9" stroke-dasharray="2.4 1.8">${stitch}</g>` : '') + (dot ? `<g fill="${CREAM}">${dot}</g>` : '') + '</g>';
-      else if (b.v === 2) s += `<g${cls}><g fill="${tint(c)}" stroke="${c}" stroke-width="1.3" stroke-dasharray="3 1.6" stroke-linejoin="round">${shape}</g>${dot ? `<g fill="${c}">${dot}</g>` : ''}</g>`;
-      else if (o.live) s += `<g fill="none" stroke="#c0a88c" stroke-width=".9" stroke-dasharray="2.6 2.4">${shape}</g>`;
-    });
-    else if (nq && !o.quits.some(q => q.slip)) L.forEach(([shape, stitch, dot], j) => { // only quit habits: a clean day sews the whole patch
-      const q = o.quits[(j + turn) % nq].c, c = j % 2 && nq < 3 ? ACCENT[q] : COLORS[q];
-      s += `<g fill="${c}" stroke="${CREAM}" stroke-width="1.1" stroke-linejoin="round" paint-order="stroke">${shape}</g>` + (stitch ? `<g fill="none" stroke="${stitchOn(c)}" stroke-width=".9" stroke-dasharray="2.4 1.8">${stitch}</g>` : '') + (dot ? `<g fill="${CREAM}">${dot}</g>` : '');
-    });
-    else if (nq) s += '<path d="M50 24 76 50 50 76 24 50z" fill="none" stroke="#b9a78f" stroke-width="1.2" stroke-dasharray="3 2.4"/>';
-    // the frame: held by the quit habits, or closed by a full day when there are none
-    for (let i = 0; i < 4; i++) {
-      const q = nq ? o.quits[i % nq] : null, held = q ? !q.slip : full, c = o.gold ? '#f9b912' : q ? COLORS[q.c] : COLORS[3];
-      const t = ` transform="rotate(${i * 90} 50 50)"`;
-      if (held || (o.gold && !q)) s += `<g${t}><path d="M0 0H100L92.5 7.5H7.5z" fill="${c}"/><path d="M6 3.7H94" stroke="${o.gold ? '#cf2030' : stitchOn(c)}" stroke-width="1.9" stroke-dasharray="2.6 3.4"/></g>`;
-      else if (nb || nq) s += `<path${t} d="M3 2.5H97" stroke="${q ? COLORS[q.c] : '#c0a88c'}" stroke-width="1.6" stroke-dasharray="4 3.4" fill="none"/>`;
-    }
-    return s;
+  function card(list, n, w, h, cols, K, o = {}) {
+    const rows = Math.ceil(30 / cols), top = o.top || 46, sx = (w - 28) / cols, sy = (h - top - 12) / rows, r = f(Math.min(sx, sy) * .39);
+    return `<rect width="${w}" height="${h}" rx="${o.rx || 18}" fill="${K.card}"/><text x="18" y="${top * .66}" fill="${K.ink}" font-size="${top * .4}" font-weight="800" font-family="Figtree,system-ui,sans-serif">Card ${n}</text><text x="${w - 18}" y="${top * .66}" text-anchor="end" fill="${K.ink}" font-size="${top * .36}" font-weight="700" font-family="Figtree,system-ui,sans-serif">${list.filter(s => s && s.hit).length} of 30</text>` + list.map((s, i) => stamp(s, f(14 + sx * (i % cols + .5)), f(top + sy * (Math.floor(i / cols) + .5)), r, K, s && s.now && o.anim)).join('');
   }
-  // the second colour when one or two habits fill the whole patch
-  const ACCENT = [1, 0, 4, 1, 2, 1, 1, 4].map(i => COLORS[i]);
-  const TINT = { '#cf2030': '#f6c3c0', '#f9b912': '#fde6a6', '#0b8a8f': '#b5dedd', '#1e3f97': '#c2cdec', '#ee7214': '#fbd2ae', '#2f8f3a': '#c1e0c0', '#8e2a6b': '#e3c1d7', '#3a9fd6': '#c3e2f3' };
-  const tint = c => TINT[c] || '#eee';
-  const svg = (inner, extra = '') => `<svg viewBox="0 0 100 100" ${extra}>${inner}</svg>`;
-  const EMPTY = '<rect width="100" height="100" fill="#fffdf8"/><path d="M5 5h90v90H5z" fill="none" stroke="#dccbb6" stroke-width="2" stroke-dasharray="5 5"/>';
-  const demo = (seed, x = {}) => patch(Object.assign({ seed, builds: [{ c: 0, v: 1 }, { c: 1, v: 1 }, { c: 2, v: 1 }], quits: [{ c: 3 }] }, x));
-
-  // a whole panel as one picture: cells are patch() strings
-  function panel(cells, cols) {
-    const rows = Math.ceil(cells.length / cols);
-    return { w: cols * 100, h: rows * 100, s: cells.map((c, i) => `<g transform="translate(${i % cols * 100} ${Math.floor(i / cols) * 100})">${c}</g>`).join('') };
+  function hero(o) {
+    const back = Math.min(2, o.i), y = 14 + back * 9; let g = '';
+    if (back > 1) g += `<rect x="42" y="14" width="306" height="60" rx="16" fill="var(--b2)"/>`; if (back) g += `<rect x="33" y="${y - 9}" width="324" height="60" rx="17" fill="var(--b1)"/>`;
+    return `<svg viewBox="0 0 390 ${y + 172}" aria-hidden="true">${g}<g transform="translate(24 ${y})">${card(o.days, o.i + 1, 342, 158, 10, V, { anim: o.day.anim !== null && o.day.anim >= 0 })}</g></svg>`;
   }
-  // a phone wallpaper, 1179 x 2556: the panel low on a red cloth, room for the clock above it
-  function wallpaper(cells) {
-    const p = panel(cells, 5), k = 979 / p.w, H = p.h * k, y = 2556 - H - 330;
-    const fr = (yy, n, seed) => Array.from({ length: n }, (_, i) => `<svg x="${i * 1179 / n}" y="${yy}" width="${1179 / n}" height="${1179 / n}" viewBox="0 0 100 100">${demo(seed + i)}</svg>`).join('');
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="1179" height="2556" viewBox="0 0 1179 2556"><rect width="1179" height="2556" fill="#cf2030"/>
-      <g fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-dasharray="16 12"><path d="M50 ${y - 50}H1129V${y + H + 50}H50z"/></g>
-      <rect x="78" y="${y - 22}" width="1023" height="${H + 44}" fill="#f9b912"/><rect x="90" y="${y - 10}" width="999" height="${H + 20}" fill="#1e3f97"/>
-      <g transform="translate(100 ${y}) scale(${k})">${p.s}</g>${fr(2556 - 1179 / 6, 6, 'frieze')}</svg>`;
-  }
-  const Art = { COLORS, NAMES, patch, svg, EMPTY, panel, wallpaper, demo, star };
+  const picture = (list, old) => { const b = Math.min(2, old.length), t = 20 + b * 14; return { w: 400, h: t + 500, s: `<rect width="400" height="${t + 500}" fill="#0f3d2f"/>${b > 1 ? '<rect x="44" y="20" width="312" height="80" rx="20" fill="#2f7a5f"/>' : ''}${b ? `<rect x="32" y="${t - 14}" width="336" height="80" rx="20" fill="#8cc9ab"/>` : ''}<g transform="translate(20 ${t})">${card(list, old.length + 1, 360, 480, 5, P, { top: 58, rx: 22 })}</g>` }; };
+  const wallpaper = (list, old) => { const p = picture(list, old); return `<svg xmlns="http://www.w3.org/2000/svg" width="1179" height="2556" viewBox="0 0 1179 2556"><rect width="1179" height="2556" fill="#0f3d2f"/><g transform="translate(59 ${2556 - p.h * 2.65 - 220}) scale(2.65)">${p.s}</g></svg>`; };
+  const icon = `<rect width="100" height="100" fill="#0f3d2f"/><rect x="24" y="19" width="52" height="30" rx="7" fill="#3f9a78"/><rect x="17" y="28" width="66" height="54" rx="9" fill="#fffdf6"/>${[0, 1, 2, 3, 4, 5].map(i => { const x = 31 + i % 3 * 19, y = 45 + (i > 2) * 20; return i < 5 ? `<circle cx="${x}" cy="${y}" r="7.6" fill="#0f8556"/><path d="M${x - 3.2} ${y + .3}l2.3 2.4 4.3-4.7" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>` : `<circle cx="${x}" cy="${y}" r="6.7" fill="none" stroke="#ff7d3b" stroke-width="2.4"/>`; }).join('')}`;
+  const Art = { COLORS, NAMES, BAR: '#0f3d2f', hero, picture, wallpaper, icon, cell: s => `<svg viewBox="0 0 100 100" aria-hidden="true">${stamp(s.now && !s.hit ? null : Object.assign({}, s, { now: false }), 50, 50, 42, V, s.anim !== null && s.anim >= 0)}</svg>`,
+    back: '<rect width="100" height="100" fill="#c8f169"/><circle cx="50" cy="50" r="24" fill="#0f3d2f"/><path d="M39 51l8 8 15-17" fill="none" stroke="#c8f169" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>',
+    welcome: () => { const D = (v, q) => ({ hit: true, builds: [{ c: 0, v }, { c: 1, v: 1 }], quits: [{ c: 2, slip: !!q }] }), l = Array.from({ length: 30 }, (_, i) => i < 23 ? Object.assign(D([6, 13].includes(i) ? 0 : 1), i === 22 ? { now: true } : {}) : null); return hero({ days: l, i: 2, day: { anim: null } }); },
+    T: { welcome: 'Do your habits and stamp the day. 30 days fill a card.', pic: 'Your stamp card', each: 'Each day gets one stamp.', done: 'This card is finished' } };
   if (typeof module !== 'undefined' && module.exports) module.exports = Art; else root.Art = Art;
 })(typeof self !== 'undefined' ? self : this);

@@ -1,7 +1,7 @@
-/* Khayamiya screens. State `s` follows core.js; `ui` holds what is open right now. */
+/* The screens. State `s` follows core.js; `ui` holds what is open right now. */
 (function () {
   'use strict';
-  const C = Core, P = self.PREVIEW || null, VERSION = '2026-12-28a'; // the same as in sw.js
+  const C = Core, P = self.PREVIEW || null, VERSION = '2026-12-29a'; // the same as in sw.js
   const $ = q => document.querySelector(q), view = $('#view'), nav = $('#nav'), sheet = $('#sheet'), box = $('#sheet .box'), urgeEl = $('#urge');
   const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -12,7 +12,7 @@
   const count = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   const egp = n => 'EGP ' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
   const hours = m => m < 60 ? m + ' min' : (Math.round(m / 6) / 10).toLocaleString('en-US') + (m === 60 ? ' hour' : ' hours');
-  const HEX = c => Art.COLORS[c] || Art.COLORS[0];
+  const HEX = c => Art.COLORS[c] || Art.COLORS[0], T = Art.T;
   const name = h => `<bdi>${esc(h.name)}</bdi>`;
 
   let s = C.fresh(), shown = null; // shown = the day on screen when it was last drawn
@@ -28,25 +28,25 @@
   const leftToday = () => s.start ? C.day(s, today()).left : 0;
   function badge() { try { const n = leftToday(); if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch (e) { /* no badge here */ } }
 
-  // ---------- a day as a pattern ----------
+  // ---------- a day as a stamp ----------
   function spec(d, live, anim) {
     const x = C.day(s, d), sm = a => a.map(b => ({ c: b.h.color, v: b.v, slip: b.slip }));
     return { seed: d, builds: sm(x.builds), quits: sm(x.quits), live, gold: C.isGold(s, d), anim: anim ? x.builds.findIndex(b => b.h.id === anim) : null };
   }
-  const patchOf = (d, live, anim) => Art.patch(spec(d, live, anim));
   function label(d) { const x = C.day(s, d), sl = x.quits.filter(q => q.slip).length; return [x.builds.length ? `${x.builds.length - x.left} of ${x.builds.length} done` : '', sl ? count(sl, 'slip') : ''].filter(Boolean).join(', ') || 'nothing to do'; }
 
   // ---------- today ----------
   function lineFor(d, x, o) {
-    if (s.opened !== d) return "Tap to open today's pattern";
     if (!x.builds.length) return x.quits.length ? (x.quits.some(q => q.slip) ? 'Tomorrow is a new day' : 'Clean so far today') : 'Day off. Enjoy it.';
     const y = C.addDays(d, -1), missed = o.total > 0 && s.start <= y && C.day(s, y).hit === false, did = x.builds.length - x.left, hi = missed ? 'Welcome back. ' : '';
     if (!x.left) return hi + 'Everything is done today' + (hi ? '.' : '');
     if (did) return hi + count(x.left, 'habit') + ' left today' + (hi ? '.' : '');
     return missed ? (o.covered.includes(y) ? 'You missed yesterday, but your streak is safe' : 'Welcome back. Start with one habit.') : 'Tap a habit when you do it';
   }
-  const flaps = d => { const k = +d.slice(8) % 4, c = [['#1e3f97', '#16307a'], ['#0b8a8f', '#08696d'], ['#f9b912', '#d99a00'], ['#8e2a6b', '#6d1d51']][k];
-    return `<svg class="fold" viewBox="0 0 100 100" aria-hidden="true">${['M0 0H100L50 52z', 'M100 0V100L48 50z', 'M100 100H0L50 48z', 'M0 100V0L52 50z'].map((p, i) => `<g class="flap f${i}"><path d="${p}" fill="${c[i % 2]}"/><path d="${['M9 4H91L50 46z', 'M96 9V91L54 50z', 'M91 96H9L50 54z', 'M4 91V9L46 50z'][i]}" fill="none" stroke="#fff" stroke-width=".9" stroke-dasharray="2.4 1.8"/></g>`).join('')}<g class="seal"><circle cx="50" cy="50" r="12" fill="#cf2030" stroke="#fffaf0" stroke-width="1.4"/><polygon points="${Art.star(8, 8.5, 4)}" fill="#fffaf0"/></g></svg>`; };
+  // hit: whether the day counts, as the streak has it. A day of only quit habits is known when it ends
+  const factOf = (d, anim) => { const x = C.day(s, d), now = d === today(); return Object.assign(spec(d, now, anim), { d, now, hit: x.quitOnly && now ? null : x.hit }); };
+  const factsOf = i => C.panelDays(s, i).map(d => d > today() || d < s.start ? null : factOf(d));
+  const hero = anim => { const t = today(), i = C.panelOf(s, t), days = factsOf(i); return Art.hero({ day: factOf(t, anim), days, n: C.diff(C.panelDays(s, i)[0], t) + 1, i, party: ui.party }); };
 
   // the same rows serve Today and the sheet of any day that can still be corrected (past = true)
   function row(d, b, past) {
@@ -65,13 +65,12 @@
   const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.7 4.7L19 7.5" fill="none" stroke="var(--k,#fff)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>', HALF = '<svg viewBox="0 0 24 24"><path d="M6 12h12" stroke="var(--k,#fff)" stroke-width="3.4" stroke-linecap="round"/></svg>';
 
   function drawToday() {
-    const t = today(), x = C.day(s, t), o = C.overall(s, t), qo = x.quitOnly && x.hit !== null, folded = s.opened !== t, y = C.addDays(t, -1), rows = shownOrder(x, true), build = rows.filter(e => e.v !== undefined), quit = rows.filter(e => e.v === undefined);
+    const t = today(), x = C.day(s, t), o = C.overall(s, t), qo = x.quitOnly && x.hit !== null, y = C.addDays(t, -1), rows = shownOrder(x, true), build = rows.filter(e => e.v !== undefined), quit = rows.filter(e => e.v === undefined);
     view.className = 'today';
     view.innerHTML = `<header class="field"><div class="hd"><div><h1>Today</h1><p>${nice(t)}${lateNight() ? ', until 3 AM' : ''}</p></div>
       <button class="streak" data-a="streak" data-k="streak" aria-label="${count(o.streak, 'day')} streak. ${qo ? '' : `You can miss ${count(o.safe, 'more day')}. `}Details"><b>${o.streak}</b><span>day streak${qo ? '' : `<small>${o.safe} free ${o.safe === 1 ? 'miss' : 'misses'}</small>`}</span></button></div>
-      <button class="cloth${folded ? ' folded' : ''}${ui.open ? ' opening' : ''}${ui.party ? ' party' : ''}" data-a="cloth" data-k="cloth" aria-label="${folded ? "Open today's pattern" : 'Today, ' + label(t)}">${Art.svg(patchOf(t, true, ui.anim))}${folded || ui.open ? flaps(t) : ''}${ui.party ? bits() : ''}</button>
+      <button class="cloth${ui.party ? ' party' : ''}" data-a="cloth" data-k="cloth" aria-label="Today, ${label(t)}">${hero(ui.anim)}${ui.party ? bits() : ''}</button>
       <p class="line" aria-live="polite">${esc(lineFor(t, x, o))}</p></header>
-      <div class="fringe"></div>
       <section class="list">${askCard(t)}<ul>${build.map(e => row(t, e)).join('')}</ul>${quit.length ? `<h2 class="sec">Quitting</h2><ul>${quit.map(e => quitRow(t, e)).join('')}</ul>` : ''}
       <div class="foot">${s.start <= y && C.day(s, y).left > 0 ? `<button data-a="day" data-d="${y}" data-k="yes">Fill in yesterday</button>` : ''}<button data-a="add" data-k="add">Add a habit</button></div></section>`;
   }
@@ -88,19 +87,18 @@
 
   function drawWelcome() {
     view.className = 'welcome';
-    view.innerHTML = `<div class="frieze">${[1, 2, 3, 4, 5].map(i => Art.svg(Art.demo('w' + i))).join('')}</div><div class="hero">${Art.svg(Art.demo('welcome-3'))}</div>
-      <div class="wtxt"><h1>Your habits, day by day</h1><p>Do a habit, and a piece of today's pattern fills in. You can miss two days without losing your streak.</p>
+    view.innerHTML = `<div class="hero">${Art.welcome()}</div>
+      <div class="wtxt"><h1>Your habits, day by day</h1><p>${T.welcome} You can miss two days without losing your streak.</p>
       <button class="btn y" data-a="add" data-t="build" data-k="b">Add a habit to build</button><button class="btn w" data-a="add" data-t="quit" data-k="q">Add a habit to quit</button>
       <button class="lnk" data-a="import" data-k="i">Restore a backup</button></div>`;
   }
 
-  // ---------- my days: the calendar first, the picture of 30 days under it ----------
-  function panelCells(i) { const t = today(); return C.panelDays(s, i).map(d => d > t || d < s.start ? Art.EMPTY : patchOf(d, d === t)); }
+  // ---------- my days: the calendar first, the card of 30 days under it ----------
   const panelName = i => { const p = C.panelDays(s, i); return short(p[0]) + ' to ' + short(p[29]); };
   const uri = x => 'data:image/svg+xml,' + encodeURIComponent(x);
   // a picture is drawn once and kept until something is saved, because a year of them is slow to draw on every tap
   let drawn = {};
-  const thumb = i => drawn[i + today()] || (drawn[i + today()] = drawThumb(i)), drawThumb = i => { const p = Art.panel(panelCells(i), 5); return uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${p.w} ${p.h}" width="${p.w}" height="${p.h}">${p.s}</svg>`); };
+  const thumb = i => drawn[i + today()] || (drawn[i + today()] = drawThumb(i)), drawThumb = i => { const p = Art.picture(factsOf(i), i ? Array.from({ length: i }, (_, k) => factsOf(k)) : []); return uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${p.w} ${p.h}" width="${p.w}" height="${p.h}">${p.s}</svg>`); };
   function drawDays() {
     const t = today(), first = C.monthOf(s.start), last = C.monthOf(t) < first ? first : C.monthOf(t);
     if (!ui.month || ui.month > last || ui.month < first) ui.month = last;
@@ -116,14 +114,14 @@
       <section class="list"><p class="leg">${Object.keys(words).map(c => `<span><i class="${c}"></i>${words[c]} <b>${M[c]}</b></span>`).join('')}</p>
       <p class="sum">${count(o.total, 'day')} in total. Best streak: ${count(o.best, 'day')}.${hard !== null && hard >= 0 ? ` ${DAYS[hard]} is your hardest day.` : ''}</p>
       ${s.habits.length > 1 ? `<div class="ph"><label for="f-hab">Show</label><select id="f-hab" data-c="hab"><option value="">All habits</option>${s.habits.map(x => `<option value="${x.id}"${x === h ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : ''}
-      <h2>Your 30-day picture</h2><p class="soft">Each day adds one square. ${n < 30 ? `${count(30 - n, 'day')} to go.` : 'Today is the last one.'}</p>
-      <button class="big" data-a="pic" data-i="${i}" data-k="pic" aria-label="Open this picture"><img alt="" src="${thumb(i)}"></button><div class="gal">${Array.from({ length: ui.old ? i : Math.min(i, 2) }, (_, k) => i - 1 - k).map(k => `<button data-a="pic" data-i="${k}" data-k="g${k}"><img alt="" src="${thumb(k)}"><span>${panelName(k)}</span></button>`).join('')}</div>${i > 2 && !ui.old ? '<button class="lnk" data-a="older" data-k="older">Show older pictures</button>' : ''}</section>`;
+      <h2>${T.pic}</h2><p class="soft">${T.each} ${n < 30 ? `${count(30 - n, 'day')} to go.` : 'Today is the last one.'}</p>
+      <button class="big" data-a="pic" data-i="${i}" data-k="pic" aria-label="Open this card"><img alt="" src="${thumb(i)}"></button><div class="gal">${Array.from({ length: ui.old ? i : Math.min(i, 2) }, (_, k) => i - 1 - k).map(k => `<button data-a="pic" data-i="${k}" data-k="g${k}"><img alt="" src="${thumb(k)}"><span>${panelName(k)}</span></button>`).join('')}</div>${i > 2 && !ui.old ? '<button class="lnk" data-a="older" data-k="older">Show older pictures</button>' : ''}</section>`;
   }
 
   function drawNav() {
     nav.hidden = !s.start;
     const b = (k, a, on, t, i) => `<button ${a} data-k="${k}"${on ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${t}</button>`;
-    nav.innerHTML = b('t1', 'data-a="tab" data-t="today"', ui.tab === 'today', 'Today', '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 7.5l4.5 4.5-4.5 4.5L7.5 12z"/>')
+    nav.innerHTML = b('t1', 'data-a="tab" data-t="today"', ui.tab === 'today', 'Today', '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M8 12.3l2.8 2.8L16 9.6"/>')
       + b('t2', 'data-a="tab" data-t="days"', ui.tab === 'days', 'My days', '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.8v3.7M16 2.8v3.7"/>')
       + b('t3', 'data-a="settings"', false, 'Settings', '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>');
   }
@@ -134,8 +132,9 @@
     drawNav();
     ui.anim = null; ui.open = false; ui.party = false;
     if (inView && k) { const e = document.querySelector(`#app [data-k="${k}"]`); if (e) e.focus({ preventScroll: true }); }
-    const m = $('meta[name=theme-color]'); if (m) m.content = ui.tab === 'days' && s.start ? '#1e3f97' : '#cf2030';
-    document.body.className = ui.tab === 'days' && s.start ? 'navy' : '';
+    const m = $('meta[name=theme-color]'); if (m) m.content = Art.BAR;
+    const x = s.start ? C.day(s, shown) : null, of = x ? x.builds.length + x.quits.length : 0, ok = x ? x.builds.filter(b => b.v).length + x.quits.filter(q => !q.slip).length : 0;
+    document.body.className = (s.start ? 'p-' + ui.tab : 'p-out') + ' m' + (x && x.builds.length ? Math.round((x.builds.length - x.left) / x.builds.length * 3) : !x || (of && ok === of) ? 3 : 0);
   }
 
   // ---------- sound: two soft plucks, silent when the phone is ---------
@@ -155,7 +154,7 @@
   function marked(d, id, v) {
     const t = today(), before = C.day(s, d), o0 = C.overall(s, t);
     if (!C.setMark(s, d, id, v, t)) return refresh();
-    if (d === t && s.opened !== t) { s.opened = t; ui.open = true; }
+    
     const x = C.day(s, d), o1 = C.overall(s, t);
     if (v && find(id).type === 'build') { ui.anim = id; ui.party = d === t && x.full && !before.full; pluck(ui.party ? 5 : Math.min(4, x.builds.length - x.left - 1)); if ([7, 14, 30, 50, 66, 100, 150, 200, 250, 300, 365, 500, 730, 1000].includes(o1.streak) && o1.streak > o0.streak) toast(o1.streak + ' days in a row'); }
     save(); refresh();
@@ -266,7 +265,7 @@
   // ---------- one day, and pictures ----------
   function daySheet(d) {
     const t = today(), x = C.day(s, d), can = C.canEdit(d, t), rows = shownOrder(x, d === t), away = C.unknown(s, d) && C.live(s, d).some(h => h.type === 'quit'), ask = C.toAsk(s, t).includes(d), empty = !rows.length && !away;
-    openSheet(`<h2>${nice(d)}</h2>${empty ? '<p>Day off. There was nothing to do.</p>' : `<div class="bigp">${Art.svg(patchOf(d, can, ui.anim))}</div>`}
+    openSheet(`<h2>${nice(d)}</h2>${empty ? '<p>Day off. There was nothing to do.</p>' : `<div class="bigp">${Art.cell(factOf(d, ui.anim))}</div>`}
       ${can ? `${rows.length ? `${d === t ? '' : '<p class="soft">Tap to correct this day.</p>'}<ul class="edit">${rows.map(e => e.v !== undefined ? row(d, e, true) : quitRow(d, e, true)).join('')}</ul>` : ''}${ask ? '<div class="acts"><button class="btn" data-a="ask">Did you slip that day?</button></div>' : ''}`
       : `<ul class="what">${rows.map(e => `<li>${name(e.h)}<span>${e.v === undefined ? (e.slip ? 'Slipped' : 'Clean') : e.v === 1 ? 'Done' : e.v === 2 ? 'Small version' : 'Missed'}</span></li>`).join('')}</ul>`}
       ${away && !ask ? '<p class="soft">You were away and did not answer, so slips are not counted for this day.</p>' : ''}${C.overall(s, t).covered.includes(d) ? '<p class="soft">You used a free miss here, so your streak stayed.</p>' : ''}`);
@@ -274,16 +273,16 @@
   }
   let pic = null;
   function picSheet(i) {
-    openSheet(`<h2>Your 30-day picture</h2><p class="soft">${panelName(i)}. The size fits a phone wallpaper.</p><div class="shot"><p class="soft">Drawing the picture</p></div><div class="acts"><button class="btn r" data-a="savepic">Save picture</button></div>`);
-    pic = null; const img = new Image(), src = uri(Art.wallpaper(panelCells(i)));
-    const fail = () => { const e = $('.shot'); if (e) e.innerHTML = '<p>The picture could not be drawn here.</p>'; };
-    img.onload = () => { try { const c = document.createElement('canvas'); c.width = 1179; c.height = 2556; c.getContext('2d').drawImage(img, 0, 0, 1179, 2556); c.toBlob(b => { if (!b) return fail(); pic = { b, n: `my-days-${i + 1}.png` }; const e = $('.shot'); if (e) { const u = URL.createObjectURL(b); e.innerHTML = `<img alt="Your picture as a wallpaper" src="${u}">`; } }, 'image/png'); } catch (e) { fail(); } };
+    openSheet(`<h2>${T.pic}</h2><p class="soft">${panelName(i)}. The size fits a phone wallpaper.</p><div class="shot"><p class="soft">Drawing the picture</p></div><div class="acts"><button class="btn r" data-a="savepic">Save picture</button></div>`);
+    pic = null; const img = new Image(), src = uri(Art.wallpaper(factsOf(i), Array.from({ length: i }, (_, k) => factsOf(k))));
+    const fail = () => { const e = $('.shot'); if (e) e.innerHTML = '<p>The card could not be drawn here.</p>'; };
+    img.onload = () => { try { const c = document.createElement('canvas'); c.width = 1179; c.height = 2556; c.getContext('2d').drawImage(img, 0, 0, 1179, 2556); c.toBlob(b => { if (!b) return fail(); pic = { b, n: `card-${i + 1}.png` }; const e = $('.shot'); if (e) { const u = URL.createObjectURL(b); e.innerHTML = `<img alt="Your picture as a wallpaper" src="${u}">`; } }, 'image/png'); } catch (e) { fail(); } };
     img.onerror = fail; img.src = src;
   }
-  // the first time the app opens after 30 days: the finished picture, before a new one starts
+  // the first time the app opens after 30 days: the finished card, before a new one starts
   function finished(i) {
     const n = C.panelDays(s, i).filter(d => C.day(s, d).hit === true).length;
-    openSheet(`<h2>30 days, one picture</h2><p>You kept going on ${n} of these 30 days.</p><img class="fin" alt="Your 30 days as one picture" src="${thumb(i)}"><div class="acts"><button class="btn y" data-a="pic" data-i="${i}">Save picture</button><button class="btn t" data-a="close">Start the next one</button></div><p class="soft">You can always find it in My days.</p>`, 'full');
+    openSheet(`<h2>${T.done}</h2><p>You kept going on ${n} of these 30 days.</p><img class="fin" alt="Your 30 days as one card" src="${thumb(i)}"><div class="acts"><button class="btn y" data-a="pic" data-i="${i}">Save picture</button><button class="btn t" data-a="close">Start the next one</button></div><p class="soft">You can always find it in My days.</p>`, 'full');
   }
   // answers true, false, or 'check' when the browser only starts a download and cannot say how it ended
   async function saveFile(blob, fn) {
@@ -304,7 +303,7 @@
   async function readBackup(file) {
     let j = null; try { if (file.size > 3e7) throw 0; j = JSON.parse(await file.text()); } catch (e) { j = null; }
     const st = j && j.app === 'khayamiya' ? C.clean(j.state) : null;
-    if (!st || !st.habits.length) return toast('That file is not a Khayamiya backup');
+    if (!st || !st.habits.length) return toast('That file is not a backup from this app');
     if (C.isDate(j.made) && j.made <= today() && !(st.backup > j.made)) st.backup = j.made;
     ui.restore = { st, push: typeof j.push === 'string' && /^[\w-]{20,80}$/.test(j.push) ? j.push : null };
     const go = `<div class="acts"><button class="btn r" data-a="dorestore">${s.start ? 'Replace what is here' : 'Restore'}</button><button class="btn" data-a="close">Cancel</button></div>`;
@@ -358,7 +357,7 @@
     async on() {
       if (P) { toast('This is a preview. The reminder itself comes later.'); return false; }
       if (!('serviceWorker' in navigator) || !('PushManager' in self) || !self.Notification) { toast('Open the app from its icon on the Home Screen to turn this on'); return false; }
-      if (await Notification.requestPermission() !== 'granted') { toast('Allow notifications for Khayamiya in iPhone Settings first'); return false; }
+      if (await Notification.requestPermission() !== 'granted') { toast('Allow notifications for ' + C.NAME + ' in iPhone Settings first'); return false; }
       if (!(await this.conf())) { toast('The reminder server is not set up yet'); return false; }
       try {
         const k = await (await fetch(this.url + '/vapid')).json(), reg = await navigator.serviceWorker.ready;
@@ -393,7 +392,7 @@
     tab(b) { ui.tab = b.dataset.t; ui.month = null; ui.old = false; draw(); view.scrollTop = 0; }, month(b) { ui.month = C.nextMonth(ui.month, +b.dataset.by); draw(); },
     mark(b) { const d = b.dataset.d; marked(d, b.dataset.id, C.mark(s, d, b.dataset.id) === 1 ? 0 : 1); }, small(b) { marked(b.dataset.d, b.dataset.id, 2); },
     slip(b) { if (again(b)) return; marked(b.dataset.d, b.dataset.id, 1); if (b.dataset.d === today()) slipped(b.dataset.id); else toast('Marked for ' + short(b.dataset.d)); }, unslip(b) { if (again(b)) return; marked(b.dataset.d, b.dataset.id, 0); toast('The slip is removed'); },
-    cloth() { if (s.opened !== today()) { s.opened = today(); ui.open = true; pluck(1); save(); draw(); } else daySheet(today()); },
+    cloth() { daySheet(today()); },
     streak: streakSheet, habit(b) { habitSheet(b.dataset.id); }, settings, day(b) { daySheet(b.dataset.d); }, pic(b) { picSheet(+b.dataset.i); },
     async savepic() { if (!pic) return toast('One moment, the picture is not ready'); if (await saveFile(pic.b, pic.n)) toast('Done. You can set it as your wallpaper.'); },
     close: closeSheet, add(b) { const t = b.dataset.t || (full('build') ? 'quit' : 'build'); if (full(t)) return toast('You have the most habits the app can hold. Pause one first.'); editor(t); }, edit(b) { editor(null, b.dataset.id); },
@@ -444,7 +443,7 @@
     Push.conf().then(u => { if (u && s.start && sheet.hidden && !ui.urge) draw(); }); // the reminder is offered only once its server exists
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* not offered */ }
     const alone = self.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    if (!alone && /iPhone|iPad/.test(navigator.userAgent) && !s.start) openSheet('<h2>Put it on your Home Screen first</h2><p>Your days are kept in the app on your Home Screen, not here in Safari.</p><ol class="rules"><li>Tap the Share button in Safari.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Khayamiya from its new icon.</li></ol><p class="soft ver">Version ' + VERSION + '</p>');
+    if (!alone && /iPhone|iPad/.test(navigator.userAgent) && !s.start) openSheet('<h2>Put it on your Home Screen first</h2><p>Your days are kept in the app on your Home Screen, not here in Safari.</p><ol class="rules"><li>Tap the Share button in Safari.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open it from its new icon.</li></ol><p class="soft ver">Version ' + VERSION + '</p>');
     if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.register('sw.js').catch(() => null); if (!reg) return;
       Push.check();

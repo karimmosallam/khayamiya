@@ -2,7 +2,7 @@
    and brings the data back if the first copy is ever lost. */
 (function () {
   'use strict';
-  const KEY = 'khayamiya';
+  const KEY = 'khayamiya'; // never change this: his days are saved under it
   let dbp = null, memory = null, turn = 0;
   const db = () => dbp || (dbp = new Promise((res, rej) => {
     try { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => { r.result.createObjectStore('kv'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')); } catch (e) { rej(e); }

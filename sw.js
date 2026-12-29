@@ -1,10 +1,10 @@
-/* Khayamiya service worker: opens from the phone, with or without internet. New files arrive all together when VERSION changes.
+/* The service worker: opens from the phone, with or without internet. New files arrive all together when VERSION changes.
    Change VERSION with every upload, or phones keep the old version. */
 importScripts('core.js');
-const VERSION = 'khayamiya-2026-12-28a';
+const VERSION = 'khayamiya-2026-12-29a';
 const FILES = ['./', './index.html', './styles.css', './core.js', './art.js', './game.js', './store.js', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/maskable-512.png',
-  './fonts/lalezar-latin.woff2', './fonts/lalezar-arabic.woff2', './fonts/plex-latin-500.woff2', './fonts/plex-latin-700.woff2', './fonts/plex-arabic-500.woff2', './fonts/plex-arabic-700.woff2'];
+  './fonts/figtree.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('khayamiya-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
@@ -27,7 +27,7 @@ self.addEventListener('push', e => e.waitUntil(readState().then(async s => {
   const left = s && s.start ? Core.day(s, Core.dayOf(Date.now())).left : null;
   const body = left === null ? 'Your habits are waiting.' : left === 0 ? 'All done for today.' : left === 1 ? 'One habit left for today.' : left + ' habits left for today.';
   try { if (left !== null && self.navigator.setAppBadge) await (left ? self.navigator.setAppBadge(left) : self.navigator.clearAppBadge()); } catch (err) { /* no badge here */ }
-  await self.registration.showNotification('Khayamiya', { body, tag: 'daily', icon: './icons/icon-192.png' }); // iPhone needs every push to show something
+  await self.registration.showNotification(Core.NAME, { body, tag: 'daily', icon: './icons/icon-192.png' }); // iPhone needs every push to show something
 })));
 self.addEventListener('notificationclick', e => {
   e.notification.close();
