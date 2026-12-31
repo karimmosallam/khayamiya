@@ -1,7 +1,7 @@
 /* The screens. State `s` follows core.js; `ui` holds what is open right now. */
 (function () {
   'use strict';
-  const C = Core, P = self.PREVIEW || null, VERSION = '2026-12-31a'; // the same as in sw.js
+  const C = Core, P = self.PREVIEW || null, VERSION = '2026-12-31b'; // the same as in sw.js
   const $ = q => document.querySelector(q), view = $('#view'), nav = $('#nav'), sheet = $('#sheet'), box = $('#sheet .box'), urgeEl = $('#urge');
   const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -296,7 +296,7 @@
   const b64 = buf => { const u = new Uint8Array(buf); let x = ''; for (let i = 0; i < u.length; i += 8192) x += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(x); };
   // made and handed over in the same tap, because iPhone opens the share sheet only straight from one
   async function backup() {
-    const b = new Blob([JSON.stringify({ app: 'khayamiya', made: today(), state: s, push: Push.tok() || undefined })], { type: 'application/json' }), ok = await saveFile(b, `khayamiya-${today()}.json`);
+    const b = new Blob([JSON.stringify({ app: 'khayamiya', made: today(), state: s, push: Push.tok() || undefined })], { type: 'application/json' }), ok = await saveFile(b, `${C.NAME.toLowerCase().replace(/ /g, "-")}-backup-${today()}.json`);
     if (ok === 'check') openSheet('<h2>Did the file save?</h2><p>Look for it in Files or in your downloads.</p><div class="acts"><button class="btn r" data-a="backed">Yes, I have it</button><button class="btn" data-a="close">No</button></div>'); else if (ok) backed();
   }
   function backed() { s.backup = today(); save(); if (sheet.hidden) draw(); else closeSheet(); toast('Backup saved'); }
