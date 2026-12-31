@@ -1,7 +1,7 @@
 /* The service worker: opens from the phone, with or without internet. New files arrive all together when VERSION changes.
    Change VERSION with every upload, or phones keep the old version. */
 importScripts('core.js');
-const VERSION = 'khayamiya-2026-12-29a';
+const VERSION = 'khayamiya-2026-12-31a';
 const FILES = ['./', './index.html', './styles.css', './core.js', './art.js', './game.js', './store.js', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/maskable-512.png',
   './fonts/figtree.woff2'];

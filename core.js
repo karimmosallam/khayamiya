@@ -3,7 +3,7 @@
    Day arithmetic is done at noon UTC, so clock changes (Cairo moves its clock at midnight) can never skip or repeat a day. */
 (function (root) {
   'use strict';
-  const NAME = 'Khayamiya'; // the name people see. Change it with: node tools/rename.mjs "New name"
+  const NAME = 'Stamps'; // the name people see. Change it with: node tools/rename.mjs "New name"
   const SAFE = 2, REFILL = 7, PANEL = 30, FIX = 7, DAY_ENDS = 3, MAX_BUILD = 6, MAX_QUIT = 4;
   const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
   const p2 = n => String(n).padStart(2, '0');

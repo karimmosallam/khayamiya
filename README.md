@@ -1,4 +1,4 @@
-# Khayamiya
+# Stamps
 
 A simple habit tracker for the phone, with habits to build and habits to quit. Do your habits and stamp the day; 30 days fill a card.
 
