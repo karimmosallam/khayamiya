@@ -1,0 +1,21 @@
+// node server/test/server-test.mjs
+import assert from 'node:assert/strict'; import worker, { Store, zoneNow, clean, due } from '../src/index.js'; import { b64u } from '../src/webpush.js';
+const mem = () => { const m = new Map(); return { get: async k => structuredClone(m.get(k)), put: async (k, v) => { m.set(k, structuredClone(v)); }, delete: async k => m.delete(k) }; };
+const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+const subscription = { endpoint: 'https://push.example/x', keys: { p256dh: b64u(await crypto.subtle.exportKey('raw', kp.publicKey)), auth: b64u(crypto.getRandomValues(new Uint8Array(16))) } };
+const st = new Store({ storage: mem() }, { APP_ORIGIN: 'https://a.example' }); let code = 201, calls = 0; st.fetchFn = async () => { calls++; return { status: code }; };
+const post = async (p, b) => { const r = await st.fetch(new Request('https://s' + p, { method: 'POST', body: JSON.stringify(b) })); return [r.status, await r.json()]; };
+assert.equal((await post('/sync', { token: 'x'.repeat(30) }))[0], 401); assert.equal((await post('/register', {}))[0], 400);
+const [c, { token }] = await post('/register', { subscription }); assert.equal(c, 200);
+assert.equal((await post('/register', { subscription }))[0], 403, 'another phone is refused'); assert.equal((await post('/register', { subscription, token }))[1].token, token);
+await post('/sync', { token, on: true, time: '21:00', tz: 'Africa/Cairo', skip: ['2026-07-02'], habits: ['secret'] }); assert.equal(JSON.stringify(await st.db.get('state')).includes('secret'), false);
+const T = s => Date.parse(s); // Cairo is UTC+3 in July, UTC+2 in January
+assert.equal(await st.cron(T('2026-07-01T17:55:00Z')), 0); code = 500; assert.equal(await st.cron(T('2026-07-01T18:00:00Z')), 0); code = 201; assert.equal(await st.cron(T('2026-07-01T18:05:00Z')), 1, 'tried again after a failure'); assert.equal(await st.cron(T('2026-07-01T18:10:00Z')), 0, 'once a day');
+assert.equal(await st.cron(T('2026-07-02T18:05:00Z')), 0, 'a finished day is skipped'); assert.equal(await st.cron(T('2026-07-03T20:30:00Z')), 0, 'too late is left alone'); assert.equal(await st.cron(T('2027-01-05T19:00:00Z')), 1, 'winter time');
+code = 410; await st.cron(T('2027-01-06T19:00:00Z')); assert.equal(await st.db.get('sub'), undefined); assert.equal(await st.cron(T('2027-01-07T19:00:00Z')), 0);
+assert.equal(clean({ time: '9', tz: 'Mars/X', skip: 4 }).tz, 'Africa/Cairo'); assert.equal(zoneNow(T('2026-04-23T22:30:00Z'), 'Africa/Cairo').date, '2026-04-24'); assert.equal(due({ on: false, time: '00:00', skip: [] }, { mins: 5, date: '2026-07-05' }), false);
+const env = { APP_ORIGIN: 'https://a.example', STORE: { idFromName: x => x, get: () => st } }; assert.equal((await worker.fetch(new Request('https://s/cron'), env)).status, 404); assert.match(await (await worker.fetch(new Request('https://s/'), env)).text(), /running/); assert.equal((await worker.fetch(new Request('https://s/vapid'), env)).headers.get('Access-Control-Allow-Origin'), 'https://a.example');
+assert.equal((await post('/register', { subscription }))[0], 200, 'after the old install is gone, a new one may register'); assert.equal(due({ on: true, time: '23:58', skip: [] }, { mins: 1435, date: '2026-07-05' }, null), true, 'the last minutes of the day still get their reminder');
+const S = (time, skip = []) => ({ on: true, time, tz: 'Africa/Cairo', skip }), at2 = (date, h, m) => ({ date, mins: h * 60 + m }); // the app's day ends at 3 AM
+assert.equal(due(S('01:30', ['2026-07-01']), at2('2026-07-02', 1, 30), null), false, 'at 1:30 the evening before is what counts'); assert.equal(due(S('01:30'), at2('2026-07-02', 1, 30), '2026-06-30'), true); assert.equal(due(S('01:30'), at2('2026-07-02', 3, 5), '2026-07-01'), false, 'not twice across 3 AM'); assert.equal(due(S('23:00'), at2('2026-07-02', 0, 30), null), true, 'still the same evening'); assert.equal(due(S('23:00'), at2('2026-07-02', 0, 30), '2026-07-01'), false); assert.equal(due(S('02:55'), at2('2026-07-02', 3, 0), null), false); assert.equal(due(S('03:00'), at2('2026-07-02', 3, 0), '2026-07-01'), true);
+assert.equal(calls > 3, true); console.log('server tests passed');
